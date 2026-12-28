@@ -16,6 +16,10 @@ final class SettingsStore: ObservableObject {
     @AppStorage("laserTrailEnabled") var laserTrailEnabled: Bool = true
     @AppStorage("laserTrailDuration") var laserTrailDuration: Double = 0.35
 
+    @AppStorage("spotlightSize") var spotlightSize: Double = 260
+    @AppStorage("spotlightDim") var spotlightDim: Double = 0.6
+    @AppStorage("clickRippleEnabled") var clickRippleEnabled: Bool = true
+
     // Color stored as hex string
     @AppStorage("laserColorHex") var laserColorHex: String = "#FF3B30"
 
@@ -104,6 +108,7 @@ enum LaserType: String, CaseIterable, Identifiable {
     case dot
     case ring
     case glow
+    case spotlight
 
     var id: String { rawValue }
 
@@ -112,6 +117,7 @@ enum LaserType: String, CaseIterable, Identifiable {
         case .dot: return "Dot"
         case .ring: return "Ring"
         case .glow: return "Glow"
+        case .spotlight: return "Spotlight"
         }
     }
 }
@@ -139,9 +145,9 @@ extension Color {
         guard let components = NSColor(self).usingColorSpace(.sRGB)?.cgColor.components else {
             return nil
         }
-        let r = Int(min(max(components[safe: 0] ?? 0, 0), 1) * 255)
-        let g = Int(min(max(components[safe: 1] ?? 0, 0), 1) * 255)
-        let b = Int(min(max(components[safe: 2] ?? 0, 0), 1) * 255)
+        let r = Int((min(max(components[safe: 0] ?? 0, 0), 1) * 255).rounded())
+        let g = Int((min(max(components[safe: 1] ?? 0, 0), 1) * 255).rounded())
+        let b = Int((min(max(components[safe: 2] ?? 0, 0), 1) * 255).rounded())
         return String(format: "#%02X%02X%02X", r, g, b)
     }
 }

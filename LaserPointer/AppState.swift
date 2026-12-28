@@ -19,6 +19,7 @@ final class AppState: ObservableObject {
             self?.currentMousePosition = position
             self?.overlayManager.updateFrame(position: position, time: time)
         }
+        mouseTracker.onClick = { [weak self] in self?.overlayManager.showClick(at: $0) }
         overlayManager.onStrokesFinished = { [weak self] in self?.updateTracking() }
         hotkeyManager.configure(appState: self)
     }

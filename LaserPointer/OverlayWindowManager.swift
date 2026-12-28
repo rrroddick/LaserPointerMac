@@ -59,7 +59,8 @@ final class OverlayWindowManager {
     func updateFrame(position: CGPoint, time: TimeInterval) {
         mousePosition = position
         var trailPoints: [CometTrail.Point] = []
-        if isLaserActive, settings.laserTrailEnabled, !isArrowDrawing, !isFreehandDrawing {
+        if isLaserActive, settings.laserTrailEnabled, settings.laserType != .spotlight,
+           !isArrowDrawing, !isFreehandDrawing {
             trailPoints = trail.advance(to: position, time: time, duration: settings.laserTrailDuration)
         } else if !trail.isEmpty {
             trail.clear()
@@ -78,6 +79,11 @@ final class OverlayWindowManager {
                 onStrokesFinished?()
             }
         }
+    }
+
+    func showClick(at position: CGPoint) {
+        guard isLaserActive, settings.clickRippleEnabled else { return }
+        for window in windows { window.overlayView.addRipple(at: position) }
     }
 
     func startArrowDraw(from start: CGPoint) {
@@ -200,6 +206,9 @@ final class OverlayView: NSView {
     private let trailLayers = (0..<CometTrail.layerCount).map { _ in CAShapeLayer() }
     private var isTrailVisible = false
     private var pulsingLayer: CALayer?
+    private let spotlightLayer = SpotlightLayer()
+    /// Smaller than 1 in the Settings preview, where a real-size spotlight wouldn't fit.
+    var spotlightScale: CGFloat = 1
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -215,6 +224,9 @@ final class OverlayView: NSView {
     private func setupLayers() {
         guard let root = layer else { return }
         root.isOpaque = false
+
+        spotlightLayer.isHidden = true
+        root.addSublayer(spotlightLayer)
 
         for trailLayer in trailLayers {
             trailLayer.isHidden = true
@@ -306,6 +318,12 @@ final class OverlayView: NSView {
                 laserGlowLayer.contents = image
                 laserGlowLayer.bounds   = CGRect(x: 0, y: 0, width: diameter, height: diameter)
             }
+
+        case .spotlight:
+            noAnimation {
+                spotlightLayer.update(diameter: CGFloat(settings.spotlightSize) * spotlightScale,
+                                      dim: CGFloat(settings.spotlightDim))
+            }
         }
 
         updateTrailStyle(color: color)
@@ -325,20 +343,32 @@ final class OverlayView: NSView {
 
     // MARK: - Visibility & Pulse
 
+    private var laserLayer: CALayer {
+        switch settings.laserType {
+        case .dot, .ring: return laserShapeLayer
+        case .glow:       return laserGlowLayer
+        case .spotlight:  return spotlightLayer
+        }
+    }
+
     private func updateLaserVisibility() {
-        let isGlow = settings.laserType == .glow
-        let laserLayer: CALayer = isGlow ? laserGlowLayer : laserShapeLayer
-        let otherLayer: CALayer = isGlow ? laserShapeLayer : laserGlowLayer
+        let current = laserLayer
         let position = convertScreenToView(mousePosition)
-        // Screens the laser doesn't touch have nothing to redraw. (0.55: the pulse scales to 1.1)
-        let reach = laserLayer.bounds.width * 0.55
+        // Screens the laser doesn't touch have nothing to redraw (0.55: the pulse scales
+        // to 1.1). The spotlight darkens every screen.
+        let reach = current.bounds.width * 0.55
         let visible = isLaserActive
-            && bounds.insetBy(dx: -reach, dy: -reach).contains(position)
-        if visible || !laserLayer.isHidden || !otherLayer.isHidden {
-            noAnimation {
-                laserLayer.position = position
-                laserLayer.isHidden = !visible
-                otherLayer.isHidden = true
+            && (current === spotlightLayer || bounds.insetBy(dx: -reach, dy: -reach).contains(position))
+        noAnimation {
+            for candidate in [spotlightLayer, laserShapeLayer, laserGlowLayer] {
+                let hidden = candidate !== current || !visible
+                if candidate.isHidden != hidden { candidate.isHidden = hidden }
+            }
+            guard visible else { return }
+            if current === spotlightLayer {
+                spotlightLayer.move(to: position, scale: window?.backingScaleFactor ?? 2)
+            } else {
+                current.position = position
             }
         }
         updatePulseAnimation()
@@ -346,7 +376,7 @@ final class OverlayView: NSView {
 
     private func updatePulseAnimation() {
         let target: CALayer? = isLaserActive && settings.laserAnimationEnabled
-            ? (settings.laserType == .glow ? laserGlowLayer : laserShapeLayer) : nil
+            && settings.laserType != .spotlight ? laserLayer : nil
         // Don't restart a running pulse on unrelated settings changes.
         guard target !== pulsingLayer else { return }
         pulsingLayer = target
@@ -398,18 +428,19 @@ final class OverlayView: NSView {
     func updateTrail(_ points: [CometTrail.Point]) {
         let width = max(CGFloat(settings.laserSize) * 0.38, 4)
         var visible = false
-        if let window, let first = points.first {
+        let frame = screenFrame
+        if window != nil, let first = points.first {
             var minP = first.position, maxP = first.position
             for p in points {
                 minP.x = min(minP.x, p.position.x); minP.y = min(minP.y, p.position.y)
                 maxP.x = max(maxP.x, p.position.x); maxP.y = max(maxP.y, p.position.y)
             }
             visible = CGRect(x: minP.x, y: minP.y, width: maxP.x - minP.x, height: maxP.y - minP.y)
-                .insetBy(dx: -width, dy: -width).intersects(window.frame)
+                .insetBy(dx: -width, dy: -width).intersects(frame)
         }
         guard visible || isTrailVisible else { return }
         isTrailVisible = visible
-        let origin = window?.frame.origin ?? .zero
+        let origin = frame.origin
         noAnimation {
             for (i, trailLayer) in trailLayers.enumerated() {
                 trailLayer.isHidden = !visible
@@ -417,6 +448,44 @@ final class OverlayView: NSView {
                     ? CometTrail.path(points, layer: i, width: width, origin: origin) : nil
             }
         }
+    }
+
+    // MARK: - Click
+
+    /// A ring that expands from the click and fades. Removes itself.
+    func addRipple(at screenPoint: CGPoint) {
+        let radius = min(max(CGFloat(settings.laserSize), 26), 90)
+        let center = convertScreenToView(screenPoint)
+        guard bounds.insetBy(dx: -radius, dy: -radius).contains(center) else { return }
+
+        let color = settings.laserNSColor
+        let ripple = CAShapeLayer()
+        ripple.path = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2),
+                             transform: nil)
+        ripple.fillColor     = color.withAlphaComponent(0.18).cgColor
+        ripple.strokeColor   = color.cgColor
+        ripple.lineWidth     = 3
+        ripple.contentsScale = window?.backingScaleFactor ?? 2
+        ripple.position      = center
+        ripple.opacity       = 0
+
+        let scale = CABasicAnimation(keyPath: "transform.scale")
+        scale.fromValue = 0.2
+        scale.toValue   = 1.0
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0.9
+        fade.toValue   = 0.0
+        let group = CAAnimationGroup()
+        group.animations = [scale, fade]
+        group.duration = 0.5
+        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { ripple.removeFromSuperlayer() }
+        layer?.addSublayer(ripple)
+        ripple.add(group, forKey: "ripple")
+        CATransaction.commit()
     }
 
     // MARK: - Arrow
@@ -488,6 +557,10 @@ final class OverlayView: NSView {
     }
 
     // MARK: - Utilities
+
+    private var screenFrame: CGRect {
+        window?.convertToScreen(convert(bounds, to: nil)) ?? bounds
+    }
 
     private func convertScreenToView(_ screenPoint: CGPoint) -> CGPoint {
         guard let window = self.window else { return screenPoint }

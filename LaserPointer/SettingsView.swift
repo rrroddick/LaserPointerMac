@@ -29,7 +29,7 @@ struct SettingsView: View {
                     Label("Shortcuts", systemImage: "keyboard")
                 }
         }
-        .frame(width: 460, height: 380)
+        .frame(width: 480, height: 600)
         .onAppear {
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -44,6 +44,17 @@ struct LaserSettingsTab: View {
 
     var body: some View {
         Form {
+            Section {
+                OverlayPreview(subject: .laser).frame(height: 120)
+                HStack {
+                    ForEach(LaserPreset.all) { preset in
+                        Button { preset.apply(settings) } label: {
+                            Text(preset.name).frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+
             Section("Laser Type") {
                 Picker("Type", selection: $settings.laserType) {
                     ForEach(LaserType.allCases) { type in
@@ -62,10 +73,19 @@ struct LaserSettingsTab: View {
                         .onChange(of: selectedColor) { _, newValue in
                             settings.laserColor = newValue
                         }
+                        .onChange(of: settings.laserColorHex) { _, newHex in
+                            // Changed by a preset rather than by this picker.
+                            if selectedColor.toHex() != newHex { selectedColor = settings.laserColor }
+                        }
                 }
 
-                LabeledSlider(label: "Size", value: $settings.laserSize, range: 10...200, format: "%.0f pt")
-                LabeledSlider(label: "Opacity", value: $settings.laserOpacity, range: 0.1...1.0, format: "%.0f%%", multiplier: 100)
+                if settings.laserType == .spotlight {
+                    LabeledSlider(label: "Size", value: $settings.spotlightSize, range: 100...800, format: "%.0f pt")
+                    LabeledSlider(label: "Darkness", value: $settings.spotlightDim, range: 0.2...0.95, format: "%.0f%%", multiplier: 100)
+                } else {
+                    LabeledSlider(label: "Size", value: $settings.laserSize, range: 10...200, format: "%.0f pt")
+                    LabeledSlider(label: "Opacity", value: $settings.laserOpacity, range: 0.1...1.0, format: "%.0f%%", multiplier: 100)
+                }
 
                 if settings.laserType == .ring {
                     LabeledSlider(label: "Border Width", value: $settings.laserBorderWidth, range: 1...20, format: "%.1f pt")
@@ -76,10 +96,13 @@ struct LaserSettingsTab: View {
             }
 
             Section("Animation") {
-                Toggle("Enable pulse animation", isOn: $settings.laserAnimationEnabled)
-                Toggle("Comet trail", isOn: $settings.laserTrailEnabled)
-                if settings.laserTrailEnabled {
-                    LabeledSlider(label: "Trail Duration", value: $settings.laserTrailDuration, range: 0.1...1.0, format: "%.2f s")
+                Toggle("Click ripple", isOn: $settings.clickRippleEnabled)
+                if settings.laserType != .spotlight {
+                    Toggle("Enable pulse animation", isOn: $settings.laserAnimationEnabled)
+                    Toggle("Comet trail", isOn: $settings.laserTrailEnabled)
+                    if settings.laserTrailEnabled {
+                        LabeledSlider(label: "Trail Duration", value: $settings.laserTrailDuration, range: 0.1...1.0, format: "%.2f s")
+                    }
                 }
             }
         }
@@ -98,6 +121,10 @@ struct ArrowSettingsTab: View {
 
     var body: some View {
         Form {
+            Section {
+                OverlayPreview(subject: .arrow).frame(height: 120)
+            }
+
             Section("Arrow Appearance") {
                 HStack {
                     Text("Color")
@@ -135,6 +162,10 @@ struct FreehandSettingsTab: View {
 
     var body: some View {
         Form {
+            Section {
+                OverlayPreview(subject: .freehand).frame(height: 120)
+            }
+
             Section("Freehand Appearance") {
                 HStack {
                     Text("Color")

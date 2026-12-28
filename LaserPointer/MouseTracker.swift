@@ -11,12 +11,17 @@ final class MouseTracker: NSObject {
     /// (the comet trail has to decay).
     var onFrame: ((_ position: CGPoint, _ time: TimeInterval) -> Void)?
 
+    /// Called on the main thread when a mouse button was pressed since the last frame.
+    var onClick: ((_ position: CGPoint) -> Void)?
+
+    private var clickCount: UInt32 = 0
     private var link: CADisplayLink?
     private var linkFrame: CGRect = .null
     private var layout: ScreenLayout?
 
     func startTracking() {
         guard link == nil else { return }
+        clickCount = Self.currentClickCount
         attach(to: NSEvent.mouseLocation)
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
@@ -49,6 +54,18 @@ final class MouseTracker: NSObject {
             attach(to: position)
         }
         onFrame?(position, CACurrentMediaTime())
+        let clicks = Self.currentClickCount
+        if clicks != clickCount {
+            clickCount = clicks
+            onClick?(position)
+        }
+    }
+
+    /// System-wide counter: unlike sampling the button state it can't miss a quick tap,
+    /// and unlike an event tap it needs no permission.
+    private static var currentClickCount: UInt32 {
+        CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+            &+ CGEventSource.counterForEventType(.combinedSessionState, eventType: .rightMouseDown)
     }
 
     @objc private func screensChanged() {
