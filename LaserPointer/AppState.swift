@@ -7,7 +7,6 @@ final class AppState: ObservableObject {
     @Published private(set) var isLaserActive = false
     private(set) var isArrowDrawing = false
     private(set) var isFreehandDrawing = false
-    var arrowStartPoint: CGPoint? = nil
     var currentMousePosition: CGPoint = .zero
 
     let settings = SettingsStore.shared
@@ -20,6 +19,7 @@ final class AppState: ObservableObject {
             self?.currentMousePosition = position
             self?.overlayManager.updateFrame(position: position, time: time)
         }
+        overlayManager.onStrokesFinished = { [weak self] in self?.updateTracking() }
         hotkeyManager.configure(appState: self)
     }
 
@@ -38,33 +38,30 @@ final class AppState: ObservableObject {
         updateTracking()
     }
 
-    /// Freehand also works with the laser off, so tracking follows either of them.
+    /// Freehand also works with the laser off, and its strokes need frames to dissolve.
     private func updateTracking() {
-        if isLaserActive || isFreehandDrawing {
+        if isLaserActive || isFreehandDrawing || overlayManager.hasStrokes {
             mouseTracker.startTracking()
         } else {
             mouseTracker.stopTracking()
         }
     }
 
-    func startArrowDraw() {
-        arrowStartPoint = currentMousePosition
+    func startArrowDraw(from start: CGPoint) {
         isArrowDrawing = true
-        overlayManager.setArrowDrawing(true)
-        overlayManager.setArrowStartPoint(currentMousePosition)
+        overlayManager.startArrowDraw(from: start)
     }
 
     func endArrowDraw() {
+        guard isArrowDrawing else { return }
         isArrowDrawing = false
-        arrowStartPoint = nil
-        overlayManager.setArrowDrawing(false)
-        overlayManager.setArrowStartPoint(nil)
+        overlayManager.endArrowDraw()
     }
 
-    func startFreehandDraw() {
+    /// `samples`: the first point, plus any movement made before the gesture was recognized.
+    func startFreehandDraw(from samples: [ModifierHold.Sample]) {
         isFreehandDrawing = true
-        currentMousePosition = NSEvent.mouseLocation
-        overlayManager.startFreehandDraw(at: currentMousePosition)
+        overlayManager.startFreehandDraw(from: samples)
         updateTracking()
     }
 

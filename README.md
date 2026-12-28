@@ -31,9 +31,9 @@ L'app crea un "puntatore laser" virtuale attorno al cursore del mouse, permetten
   - `Ring`: Un anello vuoto personalizzabile in spessore.
   - `Glow`: Un punto con una morbida sfumatura radiale (effetto "glow").
 - **Altamente Personalizzabile**: Modifica colore, dimensione, opacità, e aggiungi una sottile animazione pulsante.
-- **Disegna Frecce al Volo**: Tieni premuta una scorciatoia (default: `Option + \`` o `Option + <` su layout ISO) **mentre** il laser è attivo per disegnare una freccia direzionale temporanea sullo schermo. Appena rilasci il tasto, la freccia scompare.
-- **Disegno Libero con Dissolvenza** *(Novità v1.1)*: Tieni premuto `Option + Z` (configurabile) **mentre** il laser è attivo per disegnare liberamente sullo schermo seguendo il cursore. Al rilascio del tasto, il tracciato **non scompare di colpo** ma si dissolve gradualmente con una animazione di dissolvenza configurabile (0.3s – 5s).
-- **Tasti di scelta rapida singoli** *(Novità v1.2)*: Senza configurare nessuna scorciatoia, tieni premuto solo **Ctrl** per disegnare una freccia o solo **Option** per il disegno a mano libera. Se nei Settings imposti una scorciatoia personalizzata per una di queste azioni, quella scorciatoia prende il sopravvento e il tasto modificatore singolo viene disabilitato per quell'azione.
+- **Disegna Frecce al Volo**: Con il laser attivo, tieni premuto **Ctrl** per disegnare una freccia affusolata, con contorno a contrasto leggibile su ogni sfondo. Quando rilasci il tasto svanisce dolcemente.
+- **Disegno Libero con Dissolvenza**: Con il laser attivo, tieni premuto **Option** per disegnare con un inchiostro al neon che varia spessore con la velocità. Al rilascio il tratto si dissolve dall'inizio alla fine (0.3s – 5s, configurabile).
+- **Scorciatoie personalizzate**: Se nei Settings imposti una scorciatoia per freccia o disegno libero, sostituisce il tasto singolo per quell'azione. Con una scorciatoia personalizzata il disegno libero funziona anche a laser spento. I tasti singoli partono dopo una breve pressione e si annullano se scrivi, quindi `Ctrl+C` e lettere accentate non disegnano nulla.
 - **Supporto Multi-Monitor**: Il laser attraversa fluidamente tutti gli schermi (incluso l'iPad in modalità Sidecar).
 - **Invisibile ai Click**: L'overlay è puramente visivo; puoi continuare a cliccare, scrivere e interagire con le app normalmente.
 
@@ -75,9 +75,9 @@ It creates a virtual "laser pointer" effect around your mouse cursor, allowing y
   - `Ring`: A customizable hollow ring.
   - `Glow`: A dot with a soft, radial gradient glow.
 - **Highly Customizable**: Change color, size, opacity, and toggle a subtle pulsing animation.
-- **On-the-fly Arrow Drawing**: Hold down a shortcut (default: `Option + \`` or `Option + <` on ISO layouts) **while** the laser is active to draw a temporary directional arrow on the screen. The arrow vanishes instantly upon releasing the shortcut key.
-- **Freehand Drawing with Fade-Out** *(New in v1.1)*: Hold `Option + Z` (configurable) **while the laser is active** to draw freely on screen while moving your cursor. When you release the key, the drawing doesn't disappear instantly — it fades out smoothly with a configurable dissolve effect (0.3s – 5s).
-- **Instant Modifier-Only Shortcuts** *(New in v1.2)*: Without configuring any shortcut, simply hold **Ctrl** alone to draw an arrow, or **Option** alone for freehand drawing. If you configure a custom shortcut for either action in Settings, the custom shortcut takes over and the modifier-only path is automatically disabled for that action.
+- **On-the-fly Arrow Drawing**: While the laser is active, hold **Ctrl** to draw a tapered arrow with a contrast outline that stays readable on any background. It fades out smoothly when you release the key.
+- **Freehand Drawing with Fade-Out**: While the laser is active, hold **Option** to draw with neon ink whose width follows your speed. When you release the key, the stroke dissolves from start to end (0.3s – 5s, configurable).
+- **Custom Shortcuts**: A shortcut configured in Settings for arrow or freehand replaces the single key for that action. With a custom shortcut, freehand also works while the laser is off. Single keys start after a short hold and cancel if you type, so `Ctrl+C` and accented letters never draw.
 - **Multi-Monitor Support**: The laser seamlessly transitions across all connected displays.
 - **Click-Through Overlay**: The visual overlay is entirely non-interactive; you can type, click, and drag through it without interruption.
 

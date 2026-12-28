@@ -106,12 +106,7 @@ struct CometTrail {
             let steps = min(max(Int(hypot(p2.x - p1.x, p2.y - p1.y) / 8), 1), 8)
             for k in 0..<steps {
                 let t = CGFloat(k) / CGFloat(steps)
-                func spline(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
-                    0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
-                           + (3 * b - a - 3 * c + d) * t * t * t)
-                }
-                points.append(Point(position: CGPoint(x: spline(p0.x, p1.x, p2.x, p3.x),
-                                                      y: spline(p0.y, p1.y, p2.y, p3.y)),
+                points.append(Point(position: Ribbon.spline(p0, p1, p2, p3, t),
                                     life: life(i) + (life(i + 1) - life(i)) * t))
             }
         }
@@ -124,41 +119,9 @@ struct CometTrail {
         let step = CGFloat(index) / CGFloat(layerCount)
         let cutoff = step * 0.75
         let layerWidth = width * (1 - step * 0.8)
-        let path = CGMutablePath()
-
-        func radius(_ p: Point) -> CGFloat { max(0, (p.life - cutoff) / (1 - cutoff)) * layerWidth / 2 }
-        func local(_ p: Point) -> CGPoint { CGPoint(x: p.position.x - origin.x, y: p.position.y - origin.y) }
-        func direction(_ a: CGPoint, _ b: CGPoint) -> CGVector? {
-            let dx = b.x - a.x, dy = b.y - a.y, len = hypot(dx, dy)
-            return len > 0.01 ? CGVector(dx: dx / len, dy: dy / len) : nil
-        }
-
-        var previous: (point: CGPoint, radius: CGFloat, dir: CGVector?)?
-        for p in points {
-            let r = radius(p), c = local(p)
-            guard let prev = previous else { previous = (c, r, nil); continue }
-            guard let dir = direction(prev.point, c) else { continue }
-            if r > 0 || prev.radius > 0 {
-                // One quad per segment, always wound the same way: a non-zero fill then
-                // never opens holes where the cursor doubles back on itself.
-                let n = CGVector(dx: -dir.dy, dy: dir.dx)
-                path.move(to: CGPoint(x: prev.point.x + n.dx * prev.radius, y: prev.point.y + n.dy * prev.radius))
-                path.addLine(to: CGPoint(x: prev.point.x - n.dx * prev.radius, y: prev.point.y - n.dy * prev.radius))
-                path.addLine(to: CGPoint(x: c.x - n.dx * r, y: c.y - n.dy * r))
-                path.addLine(to: CGPoint(x: c.x + n.dx * r, y: c.y + n.dy * r))
-                path.closeSubpath()
-                // Round joint, only where the bend is large enough to leave a gap.
-                if let d = prev.dir, d.dx * dir.dx + d.dy * dir.dy < 0.998, prev.radius > 0.25 {
-                    path.addEllipse(in: CGRect(x: prev.point.x - prev.radius, y: prev.point.y - prev.radius,
-                                               width: prev.radius * 2, height: prev.radius * 2))
-                }
-            }
-            previous = (c, r, dir)
-        }
-        if let head = previous, head.radius > 0.25 {
-            path.addEllipse(in: CGRect(x: head.point.x - head.radius, y: head.point.y - head.radius,
-                                       width: head.radius * 2, height: head.radius * 2))
-        }
-        return path
+        return Ribbon.path(points.map { p in
+            Ribbon.Node(position: CGPoint(x: p.position.x - origin.x, y: p.position.y - origin.y),
+                        radius: max(0, (p.life - cutoff) / (1 - cutoff)) * layerWidth / 2)
+        })
     }
 }

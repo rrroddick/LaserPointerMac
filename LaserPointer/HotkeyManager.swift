@@ -1,12 +1,12 @@
 import AppKit
 import KeyboardShortcuts
+import QuartzCore
 
 final class HotkeyManager {
     private weak var appState: AppState?
 
-    /// Track modifier-only state to detect press vs. release transitions
-    private var isControlOnlyActive = false
-    private var isOptionOnlyActive = false
+    private var controlHold = ModifierHold()
+    private var optionHold = ModifierHold()
     /// Requires at least one empty-modifier tick after laser toggle before modifier-only
     /// shortcuts can fire, preventing spurious draws when the user releases Ctrl+Option+L.
     private var modifierArmed = false
@@ -44,7 +44,7 @@ final class HotkeyManager {
         KeyboardShortcuts.onKeyDown(for: .drawArrow) { [weak self] in
             guard let appState = self?.appState else { return }
             guard appState.isLaserActive, !appState.isArrowDrawing else { return }
-            appState.startArrowDraw()
+            appState.startArrowDraw(from: NSEvent.mouseLocation)
         }
         KeyboardShortcuts.onKeyUp(for: .drawArrow) { [weak self] in
             guard let appState = self?.appState else { return }
@@ -59,7 +59,7 @@ final class HotkeyManager {
         KeyboardShortcuts.onKeyDown(for: .drawFreehand) { [weak self] in
             guard let appState = self?.appState else { return }
             guard !appState.isFreehandDrawing else { return }
-            appState.startFreehandDraw()
+            appState.startFreehandDraw(from: [(NSEvent.mouseLocation, CACurrentMediaTime())])
         }
         KeyboardShortcuts.onKeyUp(for: .drawFreehand) { [weak self] in
             guard let appState = self?.appState else { return }
@@ -78,6 +78,7 @@ final class HotkeyManager {
     //  • Modifier-only is active only when the laser is on.
     //  • If a custom shortcut is configured for an action, modifier-only is disabled
     //    for that action (and any in-progress draw is stopped immediately).
+    //  • The modifier must be held briefly, without typing: see ModifierHold.
 
     func startModifierPolling() {
         guard pollingTimer == nil else { return }
@@ -102,18 +103,13 @@ final class HotkeyManager {
         defaultsObserver = nil
         pollingTimer?.invalidate()
         pollingTimer = nil
-        isControlOnlyActive = false
-        isOptionOnlyActive = false
+        controlHold = ModifierHold()
+        optionHold = ModifierHold()
         modifierArmed = false
     }
 
     private func checkModifierFlags() {
-        guard let appState, appState.isLaserActive else {
-            isControlOnlyActive = false
-            isOptionOnlyActive = false
-            modifierArmed = false
-            return
-        }
+        guard let appState, appState.isLaserActive else { return }
 
         let active = NSEvent.modifierFlags.intersection([.option, .control, .command, .shift])
 
@@ -122,42 +118,26 @@ final class HotkeyManager {
             return
         }
 
+        let now = CACurrentMediaTime()
+        let position = NSEvent.mouseLocation
+        // Only queried while a modifier is down. Tells how long ago, never which key.
+        let lastKeyDown = active == [] ? 0 : now
+            - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+
         // --- Ctrl alone → Arrow ---
-        if !hasCustomArrow {
-            let ctrlOnly = active == .control
-            if ctrlOnly && !isControlOnlyActive {
-                isControlOnlyActive = true
-                if !appState.isArrowDrawing { appState.startArrowDraw() }
-            } else if ctrlOnly && isControlOnlyActive && !appState.isArrowDrawing {
-                // Ctrl still held but draw was stopped externally — restart it
-                appState.startArrowDraw()
-            } else if !ctrlOnly && isControlOnlyActive {
-                isControlOnlyActive = false
-                if appState.isArrowDrawing { appState.endArrowDraw() }
-            }
-        } else if isControlOnlyActive {
-            // Custom shortcut just registered — cleanly stop any modifier-only draw
-            isControlOnlyActive = false
-            if appState.isArrowDrawing { appState.endArrowDraw() }
+        switch controlHold.update(isHeld: active == .control && !hasCustomArrow,
+                                  lastKeyDown: lastKeyDown, position: position, time: now) {
+        case .start(let samples): if !appState.isArrowDrawing { appState.startArrowDraw(from: samples[0].position) }
+        case .end: if appState.isArrowDrawing { appState.endArrowDraw() }
+        case nil: break
         }
 
         // --- Option alone → Freehand ---
-        if !hasCustomFreehand {
-            let optionOnly = active == .option
-            if optionOnly && !isOptionOnlyActive {
-                isOptionOnlyActive = true
-                if !appState.isFreehandDrawing { appState.startFreehandDraw() }
-            } else if optionOnly && isOptionOnlyActive && !appState.isFreehandDrawing {
-                // Option still held but draw was stopped externally — restart it
-                appState.startFreehandDraw()
-            } else if !optionOnly && isOptionOnlyActive {
-                isOptionOnlyActive = false
-                if appState.isFreehandDrawing { appState.endFreehandDraw() }
-            }
-        } else if isOptionOnlyActive {
-            // Custom shortcut just registered — cleanly stop any modifier-only draw
-            isOptionOnlyActive = false
-            if appState.isFreehandDrawing { appState.endFreehandDraw() }
+        switch optionHold.update(isHeld: active == .option && !hasCustomFreehand,
+                                 lastKeyDown: lastKeyDown, position: position, time: now) {
+        case .start(let samples): if !appState.isFreehandDrawing { appState.startFreehandDraw(from: samples) }
+        case .end: if appState.isFreehandDrawing { appState.endFreehandDraw() }
+        case nil: break
         }
     }
 }

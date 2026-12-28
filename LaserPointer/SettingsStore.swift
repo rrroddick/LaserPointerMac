@@ -55,6 +55,7 @@ final class SettingsStore: ObservableObject {
     @AppStorage("arrowColorHex") var arrowColorHex: String = "#007AFF"
     @AppStorage("arrowLineWidth") var arrowLineWidth: Double = 3
     @AppStorage("arrowHeadSize") var arrowHeadSize: Double = 16
+    @AppStorage("arrowOutlineEnabled") var arrowOutlineEnabled: Bool = true
 
     var arrowColor: Color {
         get { Color(hex: arrowColorHex) ?? .blue }
@@ -77,6 +78,7 @@ final class SettingsStore: ObservableObject {
     @AppStorage("freehandLineWidth") var freehandLineWidth: Double = 3
     @AppStorage("freehandOpacity") var freehandOpacity: Double = 1.0
     @AppStorage("freehandFadeDuration") var freehandFadeDuration: Double = 1.0
+    @AppStorage("freehandGlowEnabled") var freehandGlowEnabled: Bool = true
 
     var freehandColor: Color {
         get { Color(hex: freehandColorHex) ?? .blue }

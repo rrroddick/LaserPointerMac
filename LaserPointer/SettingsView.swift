@@ -111,10 +111,11 @@ struct ArrowSettingsTab: View {
 
                 LabeledSlider(label: "Line Width", value: $settings.arrowLineWidth, range: 1...20, format: "%.1f pt")
                 LabeledSlider(label: "Head Size", value: $settings.arrowHeadSize, range: 8...60, format: "%.0f pt")
+                Toggle("Contrast outline", isOn: $settings.arrowOutlineEnabled)
             }
 
             Section("Usage") {
-                Text("Hold the arrow shortcut while the laser is active to draw a temporary arrow from the starting mouse position to the current position.")
+                Text("While the laser is active, hold Ctrl (or your custom shortcut) to draw a temporary arrow from the starting mouse position to the current position.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -147,6 +148,7 @@ struct FreehandSettingsTab: View {
 
                 LabeledSlider(label: "Line Width", value: $settings.freehandLineWidth, range: 1...20, format: "%.1f pt")
                 LabeledSlider(label: "Opacity", value: $settings.freehandOpacity, range: 0.1...1.0, format: "%.0f%%", multiplier: 100)
+                Toggle("Neon glow", isOn: $settings.freehandGlowEnabled)
             }
 
             Section("Fade Out") {
@@ -154,7 +156,7 @@ struct FreehandSettingsTab: View {
             }
 
             Section("Usage") {
-                Text("Hold the freehand shortcut to draw freely on screen. The drawing fades out automatically when you release the key. Works independently of the laser.")
+                Text("While the laser is active, hold Option to draw freely on screen. The drawing dissolves when you release the key. With a custom shortcut you can draw even when the laser is off.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

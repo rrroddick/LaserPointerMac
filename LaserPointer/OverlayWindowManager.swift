@@ -27,10 +27,14 @@ final class OverlayWindowManager {
     private var isLaserActive = false
     private var mousePosition: CGPoint = .zero
     private var isArrowDrawing = false
-    private var arrowStartPoint: CGPoint?
+    private var arrowStartPoint: CGPoint = .zero
     private var isFreehandDrawing = false
     private var trail = CometTrail()
     private let settings = SettingsStore.shared
+
+    /// Called when the last dissolving stroke has disappeared.
+    var onStrokesFinished: (() -> Void)?
+    var hasStrokes: Bool { windows.contains { $0.overlayView.hasStrokes } }
 
     init() {
         NotificationCenter.default.addObserver(
@@ -63,25 +67,38 @@ final class OverlayWindowManager {
         for window in windows {
             let view = window.overlayView
             view.mousePosition = position
-            if isFreehandDrawing { view.addFreehandPoint(position) }
             view.updateTrail(trailPoints)
+            view.updateArrow(time: time)
+            if isFreehandDrawing { view.addFreehandPoint(position, time: time) }
+        }
+        if hasStrokes {
+            for window in windows { window.overlayView.advanceStrokes(time: time) }
+            if !hasStrokes {
+                removeWindowsIfIdle()
+                onStrokesFinished?()
+            }
         }
     }
 
-    func setArrowDrawing(_ drawing: Bool) {
-        isArrowDrawing = drawing
-        for window in windows { window.overlayView.isArrowDrawing = drawing }
+    func startArrowDraw(from start: CGPoint) {
+        isArrowDrawing = true
+        arrowStartPoint = start
+        for window in windows { window.overlayView.startArrow(at: start) }
     }
 
-    func setArrowStartPoint(_ point: CGPoint?) {
-        arrowStartPoint = point
-        for window in windows { window.overlayView.arrowStartPoint = point }
+    func endArrowDraw() {
+        isArrowDrawing = false
+        for window in windows { window.overlayView.endArrow() }
     }
 
-    func startFreehandDraw(at position: CGPoint) {
+    func startFreehandDraw(from samples: [ModifierHold.Sample]) {
+        guard let first = samples.first else { return }
         isFreehandDrawing = true
         createWindowsIfNeeded()
-        for window in windows { window.overlayView.startFreehandDraw(at: position) }
+        for window in windows {
+            window.overlayView.startFreehandDraw(at: first.position, time: first.time)
+            for s in samples.dropFirst() { window.overlayView.addFreehandPoint(s.position, time: s.time) }
+        }
     }
 
     func endFreehandDraw() {
@@ -100,15 +117,13 @@ final class OverlayWindowManager {
             window.orderFrontRegardless()               // window on screen BEFORE setting state
             window.overlayView.mousePosition = mousePosition
             window.overlayView.isLaserActive = isLaserActive
-            window.overlayView.onStrokesFinished = { [weak self] in self?.removeWindowsIfIdle() }
             return window
         }
     }
 
     /// With the laser off, windows stay only until the last freehand stroke has faded.
     private func removeWindowsIfIdle() {
-        guard !isLaserActive, !isFreehandDrawing,
-              !windows.contains(where: { $0.overlayView.hasStrokes }) else { return }
+        guard !isLaserActive, !isFreehandDrawing, !hasStrokes else { return }
         removeWindows()
     }
 
@@ -120,13 +135,13 @@ final class OverlayWindowManager {
     @objc private func screensChanged() {
         guard !windows.isEmpty, layout != .current else { return }
         removeWindows()
-        guard isLaserActive || isFreehandDrawing else { return }
-        createWindowsIfNeeded()
-        setArrowDrawing(isArrowDrawing)
-        setArrowStartPoint(arrowStartPoint)
-        if isFreehandDrawing {
-            for window in windows { window.overlayView.startFreehandDraw(at: mousePosition) }
+        guard isLaserActive || isFreehandDrawing else {
+            onStrokesFinished?()
+            return
         }
+        createWindowsIfNeeded()
+        if isArrowDrawing { startArrowDraw(from: arrowStartPoint) }
+        if isFreehandDrawing { startFreehandDraw(from: [(mousePosition, CACurrentMediaTime())]) }
     }
 }
 
@@ -166,26 +181,11 @@ final class OverlayView: NSView {
         }
     }
 
-    var isArrowDrawing: Bool = false {
-        didSet {
-            guard isArrowDrawing != oldValue else { return }
-            if !isArrowDrawing {
-                noAnimation { arrowLayer.path = nil; arrowLayer.isHidden = true }
-            }
-        }
-    }
-
-    var arrowStartPoint: CGPoint? = nil {
-        didSet { if arrowStartPoint != oldValue { updateArrowPath() } }
-    }
-
-    /// Called when the last fading stroke has disappeared.
-    var onStrokesFinished: (() -> Void)?
-    var hasStrokes: Bool { !strokeLayers.isEmpty }
-
-    // Every stroke owns its layer, so a new one can start while older ones still fade.
-    private var strokeLayers: [CAShapeLayer] = []
-    private var currentStroke: (layer: CAShapeLayer, path: CGMutablePath, last: CGPoint)?
+    // Every stroke and arrow owns its layers, so a new one can start while older ones
+    // are still disappearing.
+    private var strokes: [InkStroke] = []
+    private var arrow: ArrowShape?
+    var hasStrokes: Bool { !strokes.isEmpty }
 
     private let settings = SettingsStore.shared
     private var cancellables = Set<AnyCancellable>()
@@ -198,11 +198,8 @@ final class OverlayView: NSView {
     private let laserGlowLayer  = CALayer()
 
     private let trailLayers = (0..<CometTrail.layerCount).map { _ in CAShapeLayer() }
-    private let arrowLayer  = CAShapeLayer()
     private var isTrailVisible = false
     private var pulsingLayer: CALayer?
-
-    private static let minFreehandDistanceSq: CGFloat = 4
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -212,15 +209,6 @@ final class OverlayView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
-
-    // MARK: - Layout
-
-    override func layout() {
-        super.layout()
-        noAnimation {
-            arrowLayer.bounds = bounds
-        }
-    }
 
     // MARK: - Layer Setup
 
@@ -243,14 +231,6 @@ final class OverlayView: NSView {
         laserGlowLayer.minificationFilter = .trilinear   // 512 px image, often shown much smaller
         root.addSublayer(laserGlowLayer)
 
-        arrowLayer.isHidden    = true
-        arrowLayer.anchorPoint = .zero
-        arrowLayer.position    = .zero
-        arrowLayer.bounds      = bounds
-        arrowLayer.lineCap     = .round
-        arrowLayer.lineJoin    = .round
-        root.addSublayer(arrowLayer)
-
         updateLaserStyle()
     }
 
@@ -270,9 +250,9 @@ final class OverlayView: NSView {
     private func updateContentsScale() {
         guard let scale = window?.backingScaleFactor else { return }
         noAnimation {
-            for shape in trailLayers + strokeLayers + [laserShapeLayer, arrowLayer] {
-                shape.contentsScale = scale
-            }
+            for shape in trailLayers + [laserShapeLayer] { shape.contentsScale = scale }
+            for stroke in strokes { stroke.contentsScale = scale }
+            arrow?.contentsScale = scale
         }
     }
 
@@ -330,7 +310,6 @@ final class OverlayView: NSView {
 
         updateTrailStyle(color: color)
         updateLaserVisibility()
-        updateArrowStyle()
     }
 
     private func updateTrailStyle(color: NSColor) {
@@ -408,21 +387,11 @@ final class OverlayView: NSView {
         target.add(opacityAnim, forKey: "pulseOpacity")
     }
 
-    private func updateArrowStyle() {
-        let color = settings.arrowNSColor
-        noAnimation {
-            arrowLayer.strokeColor = color.cgColor
-            arrowLayer.fillColor   = color.cgColor
-            arrowLayer.lineWidth   = CGFloat(settings.arrowLineWidth)
-        }
-    }
-
     // MARK: - Position Updates
 
     private func updatePositions() {
         guard window != nil else { return }
         updateLaserVisibility()
-        if isArrowDrawing { updateArrowPath() }
     }
 
     /// Ribbon points in screen coordinates; empty hides the trail.
@@ -450,97 +419,72 @@ final class OverlayView: NSView {
         }
     }
 
-    private func updateArrowPath() {
-        guard isArrowDrawing, let start = arrowStartPoint, window != nil else { return }
-        let startView = convertScreenToView(start)
-        let endView   = convertScreenToView(mousePosition)
+    // MARK: - Arrow
 
-        let dx = endView.x - startView.x
-        let dy = endView.y - startView.y
-        let length = sqrt(dx * dx + dy * dy)
-        guard length > 5 else { return }
-
-        let angle     = atan2(dy, dx)
-        let headSize  = CGFloat(settings.arrowHeadSize)
-        let headAngle: CGFloat = .pi / 6
-
-        let p1 = CGPoint(x: endView.x - headSize * cos(angle - headAngle),
-                         y: endView.y - headSize * sin(angle - headAngle))
-        let p2 = CGPoint(x: endView.x - headSize * cos(angle + headAngle),
-                         y: endView.y - headSize * sin(angle + headAngle))
-
-        let path = CGMutablePath()
-        path.move(to: startView)
-        path.addLine(to: endView)
-        path.move(to: endView)
-        path.addLine(to: p1)
-        path.addLine(to: p2)
-        path.closeSubpath()
-
-        noAnimation { arrowLayer.path = path; arrowLayer.isHidden = false }
+    func startArrow(at screenPoint: CGPoint) {
+        endArrow()
+        let style = ArrowShape.Style(color: settings.arrowNSColor, width: CGFloat(settings.arrowLineWidth),
+                                     headSize: CGFloat(settings.arrowHeadSize), outline: settings.arrowOutlineEnabled)
+        let arrow = ArrowShape(style: style, start: convertScreenToView(screenPoint),
+                               visibleRect: bounds, contentsScale: window?.backingScaleFactor ?? 2)
+        noAnimation { layer?.addSublayer(arrow.layer) }
+        self.arrow = arrow
     }
 
-    // MARK: - Freehand
-
-    func startFreehandDraw(at screenPoint: CGPoint) {
-        if currentStroke != nil { endFreehandDraw() }
-        let start = convertScreenToView(screenPoint)
-        let path = CGMutablePath()
-        path.move(to: start)
-
-        let stroke = CAShapeLayer()
-        stroke.fillColor     = nil
-        stroke.strokeColor   = settings.freehandNSColor.withAlphaComponent(CGFloat(settings.freehandOpacity)).cgColor
-        stroke.lineWidth     = CGFloat(settings.freehandLineWidth)
-        stroke.lineCap       = .round
-        stroke.lineJoin      = .round
-        stroke.contentsScale = window?.backingScaleFactor ?? 2
-        noAnimation { layer?.addSublayer(stroke) }
-        strokeLayers.append(stroke)
-        currentStroke = (stroke, path, start)
+    func updateArrow(time: TimeInterval) {
+        guard let arrow else { return }
+        noAnimation { arrow.update(tip: convertScreenToView(mousePosition), time: time) }
     }
 
-    func addFreehandPoint(_ screenPoint: CGPoint) {
-        guard let stroke = currentStroke else { return }
-        let point = convertScreenToView(screenPoint)
-        let dx = point.x - stroke.last.x
-        let dy = point.y - stroke.last.y
-        guard dx * dx + dy * dy >= Self.minFreehandDistanceSq else { return }
-
-        stroke.path.addLine(to: point)
-        currentStroke?.last = point
-
-        // Off-screen segments only extend the path; the layer is touched when they show.
-        let margin = stroke.layer.lineWidth
-        let segment = CGRect(x: min(point.x, stroke.last.x), y: min(point.y, stroke.last.y),
-                             width: abs(dx), height: abs(dy)).insetBy(dx: -margin, dy: -margin)
-        if segment.intersects(bounds) { noAnimation { stroke.layer.path = stroke.path } }
-    }
-
-    func endFreehandDraw() {
-        guard let stroke = currentStroke?.layer else { return }
-        currentStroke = nil
-        guard stroke.path != nil else { removeStroke(stroke); return }
+    func endArrow() {
+        guard let arrow else { return }
+        self.arrow = nil
+        guard arrow.isVisible else { noAnimation { arrow.layer.removeFromSuperlayer() }; return }
 
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 1.0
         fade.toValue   = 0.0
-        fade.duration  = settings.freehandFadeDuration
-        fade.fillMode  = .forwards
-        fade.isRemovedOnCompletion = false
-
+        fade.duration  = 0.3
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
         CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in
-            self?.removeStroke(stroke)
-            self?.onStrokesFinished?()
-        }
-        stroke.add(fade, forKey: "fade")
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { arrow.layer.removeFromSuperlayer() }
+        arrow.layer.opacity = 0
+        arrow.layer.add(fade, forKey: "fade")
         CATransaction.commit()
     }
 
-    private func removeStroke(_ stroke: CAShapeLayer) {
-        noAnimation { stroke.removeFromSuperlayer() }
-        strokeLayers.removeAll { $0 === stroke }
+    // MARK: - Freehand
+
+    func startFreehandDraw(at screenPoint: CGPoint, time: TimeInterval) {
+        endFreehandDraw()
+        let style = InkStroke.Style(color: settings.freehandNSColor, width: CGFloat(settings.freehandLineWidth),
+                                    opacity: CGFloat(settings.freehandOpacity), glow: settings.freehandGlowEnabled)
+        let stroke = InkStroke(style: style, start: convertScreenToView(screenPoint), time: time,
+                               visibleRect: bounds, contentsScale: window?.backingScaleFactor ?? 2)
+        noAnimation { layer?.addSublayer(stroke.layer) }
+        strokes.append(stroke)
+    }
+
+    func addFreehandPoint(_ screenPoint: CGPoint, time: TimeInterval) {
+        guard let stroke = strokes.last, !stroke.isFinished else { return }
+        noAnimation { stroke.add(convertScreenToView(screenPoint), time: time) }
+    }
+
+    func endFreehandDraw() {
+        guard let stroke = strokes.last, !stroke.isFinished else { return }
+        stroke.finish(duration: settings.freehandFadeDuration)
+    }
+
+    /// Dissolves finished strokes; called every frame while there are any.
+    func advanceStrokes(time: TimeInterval) {
+        noAnimation {
+            strokes.removeAll { stroke in
+                guard !stroke.advance(time: time) else { return false }
+                stroke.layer.removeFromSuperlayer()
+                return true
+            }
+        }
     }
 
     // MARK: - Utilities
