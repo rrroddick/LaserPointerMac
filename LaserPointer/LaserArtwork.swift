@@ -38,7 +38,9 @@ enum LaserGlow {
             let edge  = pow(1 - d * d, 2)                    // reaches exactly 0 at the edge
             let alpha = (1 - (1 - core) * (1 - halo) * (1 - bloom)) * edge * opacity
             let white = 0.82 * exp(-pow(s / 0.11, 2))
-            let boost = hdr ? 1 + (hdrBoost - 1) * max(core, halo * 0.5) : 1
+            // Only the white core goes beyond SDR. A boosted color would shift hue wherever
+            // it gets clipped: SDR displays, screen recordings, low HDR headroom.
+            let boost = hdr ? 1 + (hdrBoost - 1) * white * white : 1
             let c = (base + (SIMD3<Float>(repeating: 1) - base) * white) * alpha * boost
             return SIMD4(c.x, c.y, c.z, alpha)
         }

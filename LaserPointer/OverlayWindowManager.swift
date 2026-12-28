@@ -253,6 +253,7 @@ final class OverlayView: NSView {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         updateContentsScale()
+        if window != nil { updateLaserStyle() }   // may have moved to a screen without HDR
     }
 
     override func viewDidMoveToWindow() {
