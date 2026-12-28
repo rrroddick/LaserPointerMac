@@ -48,7 +48,7 @@ Puoi scaricare l'app già compilata e pronta all'uso dalla pagina **[Releases](h
 - **Architettura Rendering**: 
   - Viene creato un `NSPanel` trasparente e click-through per **ogni schermo** (`.nonactivatingPanel`, `ignoresMouseEvents = true`, Level `CGWindowLevelForKey(.overlayWindow)`, su tutti gli Spaces) con dentro una `NSView` custom: troppo lento usare le view di SwiftUI per seguire il mouse a 60/120Hz.
   - Il rendering è basato su **Core Animation layer** (GPU): `dot`/`ring` con `CAShapeLayer`, `glow` con un gradiente radiale pre-renderizzato una sola volta in un `CGImage` dentro un `CALayer`. Frecce e disegno libero sono `CAShapeLayer`. Le mutazioni sincrone dei layer sono incapsulate in transazioni con le azioni implicite disabilitate, così girano solo le animazioni esplicite (pulsazione e dissolvenza, via `CABasicAnimation`).
-  - Il tracciamento del cursore avviene con un timer ad alta frequenza (~120Hz) che fa polling di `NSEvent.mouseLocation`.
+  - Il tracciamento del cursore legge `NSEvent.mouseLocation` da un `CADisplayLink`, in sincrono con il refresh dello schermo su cui si trova il cursore.
 - **Event Monitoring**: Il rilevamento avanzato della tastiera (per il draw della freccia e del freehand) utilizza la libreria open-source **[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)**. Le scorciatoie a modificatore singolo (solo `Ctrl` / solo `Option`) sono rilevate facendo polling di `NSEvent.modifierFlags` a 60Hz, dato che il monitoraggio globale di `flagsChanged` è inaffidabile su macOS 14+.
 - **Persistenza**: Implementata con `@AppStorage` (UserDefaults).
 
@@ -58,7 +58,7 @@ Puoi scaricare l'app già compilata e pronta all'uso dalla pagina **[Releases](h
 2. Apri `LaserPointer.xcodeproj` con Xcode 15 o superiore.
 3. Attendi la risoluzione automatica della dipendenza SPM (`KeyboardShortcuts`).
 4. Seleziona il tuo Mac come target di destinazione e fai Build & Run (`⌘ + R`).
-5. **Permessi**: Al primo avvio, l'app richiederà i permessi di **Accessibilità** (tramite le Impostazioni di Sistema) necessari per intercettare le scorciatoie da tastiera a livello globale. (MacOS 14+ potrebbe richiedere implicitamente anche *Monitoraggio Input*).
+5. **Permessi**: non ne serve nessuno, nemmeno Accessibilità o Monitoraggio Input.
 
 ---
 
@@ -92,7 +92,7 @@ You can download the pre-compiled, ready-to-use application from the **[Releases
 - **Rendering Architecture**: 
   - To achieve maximum 60/120fps tracking, the laser is **not** rendered via SwiftUI `.overlay`. Instead, the app generates a transparent, click-through `NSPanel` **per display** (`.nonactivatingPanel`, `ignoresMouseEvents = true`, Level `CGWindowLevelForKey(.overlayWindow)`, joining all Spaces) containing a custom `NSView`.
   - Rendering is **Core Animation layer** based (GPU): `dot`/`ring` use a `CAShapeLayer`, while `glow` uses a radial gradient pre-rendered once into a `CGImage` hosted in a plain `CALayer`. Arrows and freehand strokes are `CAShapeLayer`s. Synchronous layer mutations are wrapped in transactions with implicit actions disabled, so only the explicit pulse and fade-out animations (via `CABasicAnimation`) run.
-  - Cursor tracking uses a high-frequency (~120Hz) timer polling `NSEvent.mouseLocation`.
+  - Cursor tracking reads `NSEvent.mouseLocation` from a `CADisplayLink`, in sync with the refresh rate of the screen the cursor is on.
 - **Event Monitoring**: Advanced global hotkey listening (for the arrow and freehand mechanics) is powered by the excellent open-source library **[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)**. Modifier-only shortcuts (`Ctrl` alone / `Option` alone) are detected by polling `NSEvent.modifierFlags` at 60Hz, since global `flagsChanged` monitoring is unreliable on macOS 14+.
 - **Persistence**: Managed automatically via state-driven `@AppStorage` (UserDefaults).
 
@@ -102,4 +102,4 @@ You can download the pre-compiled, ready-to-use application from the **[Releases
 2. Open `LaserPointer.xcodeproj` with Xcode 15 or newer.
 3. Swift Package Manager will automatically resolve the `KeyboardShortcuts` dependency.
 4. Select your Mac as the destination and run (`⌘ + R`).
-5. **Permissions**: On its first run, the app will prompt you to grant **Accessibility** permissions via System Settings. This is strictly required to monitor global keyboard shortcuts. (macOS 14+ may also require *Input Monitoring* depending on the shortcut).
+5. **Permissions**: none required, not even Accessibility or Input Monitoring.

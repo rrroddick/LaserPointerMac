@@ -1,35 +1,57 @@
 import AppKit
-import Combine
+import QuartzCore
 
-final class MouseTracker: ObservableObject {
-    @Published var mouseLocation: CGPoint = NSEvent.mouseLocation
+/// Samples the global cursor position once per display refresh.
+///
+/// Reads `NSEvent.mouseLocation` (public API, no permission needed) from a display link
+/// of the screen the cursor is on, so updates are in phase with that screen at its own
+/// refresh rate (60 Hz external, 120 Hz ProMotion…).
+final class MouseTracker: NSObject {
+    /// Called on the main thread every frame, even when the cursor is still
+    /// (the comet trail has to decay).
+    var onFrame: ((_ position: CGPoint, _ time: TimeInterval) -> Void)?
 
-    private var timer: DispatchSourceTimer?
+    private var link: CADisplayLink?
+    private var linkFrame: CGRect = .null
+    private var layout: ScreenLayout?
 
     func startTracking() {
-        stopTracking()
-
-        // Use a high-frequency timer polling NSEvent.mouseLocation.
-        // This approach does not require Accessibility permission — it reads
-        // the global mouse position via the public NSEvent API.
-        // Polling at ~120Hz for smooth tracking.
-        let source = DispatchSource.makeTimerSource(queue: .main)
-        source.schedule(deadline: .now(), repeating: .milliseconds(8))
-        source.setEventHandler { [weak self] in
-            let loc = NSEvent.mouseLocation
-            guard loc != self?.mouseLocation else { return }
-            self?.mouseLocation = loc
-        }
-        source.resume()
-        timer = source
+        guard link == nil else { return }
+        attach(to: NSEvent.mouseLocation)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
     func stopTracking() {
-        timer?.cancel()
-        timer = nil
+        link?.invalidate()   // also breaks the link → self retain
+        link = nil
+        NotificationCenter.default.removeObserver(self)
     }
 
-    deinit {
-        stopTracking()
+    private func attach(to position: CGPoint) {
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(position, $0.frame, false) })
+                ?? NSScreen.main ?? NSScreen.screens.first else { return }
+        link?.invalidate()
+        let newLink = screen.displayLink(target: self, selector: #selector(tick))
+        let maxRate = Float(max(screen.maximumFramesPerSecond, 60))
+        newLink.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: maxRate, preferred: maxRate)
+        newLink.add(to: .main, forMode: .common)
+        link = newLink
+        linkFrame = screen.frame
+        layout = .current
+    }
+
+    @objc private func tick(_ sender: CADisplayLink) {
+        let position = NSEvent.mouseLocation
+        if !NSMouseInRect(position, linkFrame, false),
+           NSScreen.screens.contains(where: { NSMouseInRect(position, $0.frame, false) }) {
+            attach(to: position)
+        }
+        onFrame?(position, CACurrentMediaTime())
+    }
+
+    @objc private func screensChanged() {
+        if link != nil, layout != .current { attach(to: NSEvent.mouseLocation) }
     }
 }

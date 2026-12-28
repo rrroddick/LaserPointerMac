@@ -12,6 +12,12 @@ final class HotkeyManager {
     private var modifierArmed = false
     private var pollingTimer: Timer?
 
+    /// Whether a custom shortcut overrides the modifier-only variant. Cached because
+    /// `getShortcut` decodes JSON from UserDefaults: too much for a 60 Hz poll.
+    private var hasCustomArrow = false
+    private var hasCustomFreehand = false
+    private var defaultsObserver: NSObjectProtocol?
+
     func configure(appState: AppState) {
         self.appState = appState
         setupToggleLaser()
@@ -75,6 +81,10 @@ final class HotkeyManager {
 
     func startModifierPolling() {
         guard pollingTimer == nil else { return }
+        refreshCustomShortcuts()
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.refreshCustomShortcuts() }
         let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             self?.checkModifierFlags()
         }
@@ -82,7 +92,14 @@ final class HotkeyManager {
         pollingTimer = timer
     }
 
+    private func refreshCustomShortcuts() {
+        hasCustomArrow = KeyboardShortcuts.getShortcut(for: .drawArrow) != nil
+        hasCustomFreehand = KeyboardShortcuts.getShortcut(for: .drawFreehand) != nil
+    }
+
     func stopModifierPolling() {
+        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
+        defaultsObserver = nil
         pollingTimer?.invalidate()
         pollingTimer = nil
         isControlOnlyActive = false
@@ -106,7 +123,7 @@ final class HotkeyManager {
         }
 
         // --- Ctrl alone → Arrow ---
-        if KeyboardShortcuts.getShortcut(for: .drawArrow) == nil {
+        if !hasCustomArrow {
             let ctrlOnly = active == .control
             if ctrlOnly && !isControlOnlyActive {
                 isControlOnlyActive = true
@@ -125,7 +142,7 @@ final class HotkeyManager {
         }
 
         // --- Option alone → Freehand ---
-        if KeyboardShortcuts.getShortcut(for: .drawFreehand) == nil {
+        if !hasCustomFreehand {
             let optionOnly = active == .option
             if optionOnly && !isOptionOnlyActive {
                 isOptionOnlyActive = true

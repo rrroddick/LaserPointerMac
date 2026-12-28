@@ -28,11 +28,6 @@ struct SettingsView: View {
                 .tabItem {
                     Label("Shortcuts", systemImage: "keyboard")
                 }
-
-            PermissionsSettingsTab()
-                .tabItem {
-                    Label("Permissions", systemImage: "lock.shield")
-                }
         }
         .frame(width: 460, height: 380)
         .onAppear {
@@ -75,10 +70,17 @@ struct LaserSettingsTab: View {
                 if settings.laserType == .ring {
                     LabeledSlider(label: "Border Width", value: $settings.laserBorderWidth, range: 1...20, format: "%.1f pt")
                 }
+                if settings.laserType == .glow {
+                    Toggle("HDR brightness on supported displays", isOn: $settings.laserHDREnabled)
+                }
             }
 
             Section("Animation") {
                 Toggle("Enable pulse animation", isOn: $settings.laserAnimationEnabled)
+                Toggle("Comet trail", isOn: $settings.laserTrailEnabled)
+                if settings.laserTrailEnabled {
+                    LabeledSlider(label: "Trail Duration", value: $settings.laserTrailDuration, range: 0.1...1.0, format: "%.2f s")
+                }
             }
         }
         .formStyle(.grouped)
@@ -196,72 +198,6 @@ struct ShortcutsSettingsTab: View {
             }
         }
         .formStyle(.grouped)
-    }
-}
-
-// MARK: - Permissions Settings Tab
-
-struct PermissionsSettingsTab: View {
-    @State private var accessibilityGranted = AXIsProcessTrusted()
-
-    var body: some View {
-        Form {
-            Section("Required Permissions") {
-                HStack {
-                    Image(systemName: accessibilityGranted ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(accessibilityGranted ? .green : .red)
-                    VStack(alignment: .leading) {
-                        Text("Accessibility")
-                            .fontWeight(.medium)
-                        Text("Required for global keyboard shortcut monitoring.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if !accessibilityGranted {
-                        Button("Open Settings") {
-                            openAccessibilitySettings()
-                        }
-                    }
-                }
-
-                HStack {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.blue)
-                    VStack(alignment: .leading) {
-                        Text("Input Monitoring")
-                            .fontWeight(.medium)
-                        Text("May be required on macOS 14+ for global key event listening.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("Open Settings") {
-                        openInputMonitoringSettings()
-                    }
-                }
-            }
-
-            Section {
-                Button("Refresh Permission Status") {
-                    accessibilityGranted = AXIsProcessTrusted()
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .onAppear { accessibilityGranted = AXIsProcessTrusted() }
-    }
-
-    private func openAccessibilitySettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    private func openInputMonitoringSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
-            NSWorkspace.shared.open(url)
-        }
     }
 }
 

@@ -12,6 +12,10 @@ final class SettingsStore: ObservableObject {
     @AppStorage("laserBorderWidth") var laserBorderWidth: Double = 3
     @AppStorage("laserAnimationEnabled") var laserAnimationEnabled: Bool = true
 
+    @AppStorage("laserHDREnabled") var laserHDREnabled: Bool = true
+    @AppStorage("laserTrailEnabled") var laserTrailEnabled: Bool = true
+    @AppStorage("laserTrailDuration") var laserTrailDuration: Double = 0.35
+
     // Color stored as hex string
     @AppStorage("laserColorHex") var laserColorHex: String = "#FF3B30"
 

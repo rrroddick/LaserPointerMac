@@ -15,40 +15,35 @@ final class AppState: ObservableObject {
     private let mouseTracker = MouseTracker()
     private let hotkeyManager = HotkeyManager()
 
-    private var cancellables = Set<AnyCancellable>()
-
     private init() {
-        setupMouseBinding()
+        mouseTracker.onFrame = { [weak self] position, time in
+            self?.currentMousePosition = position
+            self?.overlayManager.updateFrame(position: position, time: time)
+        }
         hotkeyManager.configure(appState: self)
-    }
-
-    private func setupMouseBinding() {
-        mouseTracker.$mouseLocation
-            .sink { [weak self] position in
-                self?.currentMousePosition = position
-                self?.overlayManager.updateMousePosition(position)
-            }
-            .store(in: &cancellables)
     }
 
     func toggleLaser() {
         isLaserActive.toggle()
         if isLaserActive {
-            mouseTracker.startTracking()
-            overlayManager.showOverlay()
+            currentMousePosition = NSEvent.mouseLocation
+            overlayManager.setLaserActive(true, position: currentMousePosition)
             hotkeyManager.startModifierPolling()
-            // Push the actual cursor position to the new overlay immediately.
-            // The Combine sink won't fire if the mouse hasn't moved since last tracking,
-            // so the overlay would stay at .zero until the first movement.
-            let pos = NSEvent.mouseLocation
-            currentMousePosition = pos
-            overlayManager.updateMousePosition(pos)
         } else {
-            mouseTracker.stopTracking()
-            overlayManager.hideOverlay()
             endArrowDraw()
             endFreehandDraw()
+            overlayManager.setLaserActive(false, position: currentMousePosition)
             hotkeyManager.stopModifierPolling()
+        }
+        updateTracking()
+    }
+
+    /// Freehand also works with the laser off, so tracking follows either of them.
+    private func updateTracking() {
+        if isLaserActive || isFreehandDrawing {
+            mouseTracker.startTracking()
+        } else {
+            mouseTracker.stopTracking()
         }
     }
 
@@ -68,12 +63,15 @@ final class AppState: ObservableObject {
 
     func startFreehandDraw() {
         isFreehandDrawing = true
-        overlayManager.startFreehandDraw()
+        currentMousePosition = NSEvent.mouseLocation
+        overlayManager.startFreehandDraw(at: currentMousePosition)
+        updateTracking()
     }
 
     func endFreehandDraw() {
         guard isFreehandDrawing else { return }
         isFreehandDrawing = false
         overlayManager.endFreehandDraw()
+        updateTracking()
     }
 }
