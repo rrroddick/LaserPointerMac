@@ -20,6 +20,8 @@ final class AppState: ObservableObject {
             self?.overlayManager.updateFrame(position: position, time: time)
         }
         mouseTracker.onClick = { [weak self] in self?.overlayManager.showClick(at: $0) }
+        mouseTracker.needsFrames = { [weak self] in self?.overlayManager.needsFrames ?? false }
+        hotkeyManager.onPoll = { [weak self] in self?.mouseTracker.wakeIfNeeded() }
         overlayManager.onStrokesFinished = { [weak self] in self?.updateTracking() }
         hotkeyManager.configure(appState: self)
     }
@@ -51,6 +53,7 @@ final class AppState: ObservableObject {
     func startArrowDraw(from start: CGPoint) {
         isArrowDrawing = true
         overlayManager.startArrowDraw(from: start)
+        mouseTracker.wake()
     }
 
     func endArrowDraw() {
@@ -64,6 +67,7 @@ final class AppState: ObservableObject {
         isFreehandDrawing = true
         overlayManager.startFreehandDraw(from: samples)
         updateTracking()
+        mouseTracker.wake()
     }
 
     func endFreehandDraw() {

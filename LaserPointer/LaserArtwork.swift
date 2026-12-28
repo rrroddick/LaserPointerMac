@@ -9,14 +9,15 @@ enum LaserGlow {
     /// Glow layer side, as a multiple of the laser size.
     static let diameterFactor: CGFloat = 3
 
-    private static let pixels = 512
+    private static let pixels = 256      // plenty for something this soft
     private static let hdrBoost: Float = 3
-    private static var cache: (color: NSColor, hdr: Bool, image: CGImage)?
+    /// One entry for SDR and one for HDR: with mixed displays both are in use.
+    private static var cache: [Bool: (color: NSColor, image: CGImage)] = [:]
 
     static func image(color: NSColor, hdr: Bool) -> CGImage? {
-        if let cache, cache.color == color, cache.hdr == hdr { return cache.image }
+        if let cached = cache[hdr], cached.color == color { return cached.image }
         guard let image = render(color: color, hdr: hdr) else { return nil }
-        cache = (color, hdr, image)
+        cache[hdr] = (color, image)
         return image
     }
 

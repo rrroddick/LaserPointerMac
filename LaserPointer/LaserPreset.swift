@@ -7,6 +7,16 @@ struct LaserPreset: Identifiable {
     var id: String { name }
 
     static let all: [LaserPreset] = [
+        // Same look as the defaults in SettingsStore.
+        LaserPreset(name: "Neon") {
+            $0.laserType = .glow
+            $0.laserColorHex = "#00F0A8"
+            $0.laserSize = 46
+            $0.laserOpacity = 1
+            $0.laserAnimationEnabled = true
+            $0.laserTrailEnabled = true
+            $0.laserTrailDuration = 0.35
+        },
         LaserPreset(name: "Classic") {
             $0.laserType = .dot
             $0.laserColorHex = "#FF3B30"
@@ -23,16 +33,6 @@ struct LaserPreset: Identifiable {
             $0.laserAnimationEnabled = true
             $0.laserTrailEnabled = true
             $0.laserTrailDuration = 0.35
-        },
-        LaserPreset(name: "Neon") {
-            $0.laserType = .ring
-            $0.laserColorHex = "#00F0A8"
-            $0.laserSize = 46
-            $0.laserOpacity = 1
-            $0.laserBorderWidth = 4
-            $0.laserAnimationEnabled = true
-            $0.laserTrailEnabled = true
-            $0.laserTrailDuration = 0.25
         },
         LaserPreset(name: "Comet") {
             $0.laserType = .glow

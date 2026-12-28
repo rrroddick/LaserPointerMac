@@ -35,6 +35,8 @@ final class OverlayWindowManager {
     /// Called when the last dissolving stroke has disappeared.
     var onStrokesFinished: (() -> Void)?
     var hasStrokes: Bool { windows.contains { $0.overlayView.hasStrokes } }
+    /// Something is moving on its own, even with a still cursor.
+    var needsFrames: Bool { isArrowDrawing || isFreehandDrawing || hasStrokes }
 
     init() {
         NotificationCenter.default.addObserver(
@@ -240,7 +242,7 @@ final class OverlayView: NSView {
         laserGlowLayer.isHidden       = true
         laserGlowLayer.anchorPoint    = CGPoint(x: 0.5, y: 0.5)
         laserGlowLayer.contentsGravity = .resize
-        laserGlowLayer.minificationFilter = .trilinear   // 512 px image, often shown much smaller
+        laserGlowLayer.minificationFilter = .trilinear   // 256 px image, may be shown much smaller
         root.addSublayer(laserGlowLayer)
 
         updateLaserStyle()

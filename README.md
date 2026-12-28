@@ -32,7 +32,7 @@ L'app crea un "puntatore laser" virtuale attorno al cursore del mouse, permetten
   - `Glow`: Un laser realistico con nucleo incandescente e alone, in HDR sugli schermi compatibili.
   - `Spotlight`: Scurisce lo schermo tranne un cerchio attorno al cursore.
 - **Scia a Cometa e Onda al Click**: Il laser lascia una scia che segue la velocità, e ogni click è evidenziato da un'onda. Entrambe disattivabili.
-- **Preset e Anteprima dal Vivo**: Cinque stili pronti (Classic, Laser, Neon, Comet, Spotlight) e un'anteprima animata nei Settings.
+- **Preset e Anteprima dal Vivo**: Cinque stili pronti (Neon, Classic, Laser, Comet, Spotlight) e un'anteprima animata nei Settings.
 - **Altamente Personalizzabile**: Modifica colore, dimensione, opacità, e aggiungi una sottile animazione pulsante.
 - **Disegna Frecce al Volo**: Con il laser attivo, tieni premuto **Ctrl** per disegnare una freccia affusolata, con contorno a contrasto leggibile su ogni sfondo. Quando rilasci il tasto svanisce dolcemente.
 - **Disegno Libero con Dissolvenza**: Con il laser attivo, tieni premuto **Option** per disegnare con un inchiostro al neon che varia spessore con la velocità. Al rilascio il tratto si dissolve dall'inizio alla fine (0.3s – 5s, configurabile).
@@ -79,7 +79,7 @@ It creates a virtual "laser pointer" effect around your mouse cursor, allowing y
   - `Glow`: A realistic laser with a white-hot core and halo, in HDR on supported displays.
   - `Spotlight`: Darkens the screen except for a circle around the cursor.
 - **Comet Trail and Click Ripple**: The laser leaves a trail that follows your speed, and every click is highlighted by a ripple. Both can be turned off.
-- **Presets and Live Preview**: Five ready-made looks (Classic, Laser, Neon, Comet, Spotlight) and an animated preview in Settings.
+- **Presets and Live Preview**: Five ready-made looks (Neon, Classic, Laser, Comet, Spotlight) and an animated preview in Settings.
 - **Highly Customizable**: Change color, size, opacity, and toggle a subtle pulsing animation.
 - **On-the-fly Arrow Drawing**: While the laser is active, hold **Ctrl** to draw a tapered arrow with a contrast outline that stays readable on any background. It fades out smoothly when you release the key.
 - **Freehand Drawing with Fade-Out**: While the laser is active, hold **Option** to draw with neon ink whose width follows your speed. When you release the key, the stroke dissolves from start to end (0.3s – 5s, configurable).

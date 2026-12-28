@@ -11,6 +11,8 @@ final class HotkeyManager {
     /// shortcuts can fire, preventing spurious draws when the user releases Ctrl+Option+L.
     private var modifierArmed = false
     private var pollingTimer: Timer?
+    /// Called at every modifier poll, 60 times a second while the laser is on.
+    var onPoll: (() -> Void)?
 
     /// Whether a custom shortcut overrides the modifier-only variant. Cached because
     /// `getShortcut` decodes JSON from UserDefaults: too much for a 60 Hz poll.
@@ -88,6 +90,7 @@ final class HotkeyManager {
         ) { [weak self] _ in self?.refreshCustomShortcuts() }
         let timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             self?.checkModifierFlags()
+            self?.onPoll?()
         }
         RunLoop.main.add(timer, forMode: .common)
         pollingTimer = timer

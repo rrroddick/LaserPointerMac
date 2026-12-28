@@ -1,31 +1,57 @@
 import SwiftUI
 import Combine
+import KeyboardShortcuts
 
 final class SettingsStore: ObservableObject {
     static let shared = SettingsStore()
 
+    /// What a new user gets. Also used by `resetAll`.
+    enum Default {
+        static let laserType: LaserType = .glow
+        static let laserSize: Double = 46
+        static let laserOpacity: Double = 1
+        static let laserBorderWidth: Double = 3
+        static let laserAnimationEnabled: Bool = true
+        static let laserHDREnabled: Bool = true
+        static let laserTrailEnabled: Bool = true
+        static let laserTrailDuration: Double = 0.35
+        static let spotlightSize: Double = 260
+        static let spotlightDim: Double = 0.6
+        static let clickRippleEnabled: Bool = true
+        static let laserColorHex: String = "#00F0A8"
+        static let arrowColorHex: String = "#FF2E88"
+        static let arrowLineWidth: Double = 5
+        static let arrowHeadSize: Double = 24
+        static let arrowOutlineEnabled: Bool = true
+        static let freehandColorHex: String = "#FF2E88"
+        static let freehandLineWidth: Double = 4
+        static let freehandOpacity: Double = 1.0
+        static let freehandFadeDuration: Double = 1.5
+        static let freehandGlowEnabled: Bool = true
+    }
+
     // MARK: - Laser Settings
 
-    @AppStorage("laserType") var laserType: LaserType = .glow
-    @AppStorage("laserSize") var laserSize: Double = 40
-    @AppStorage("laserOpacity") var laserOpacity: Double = 0.8
-    @AppStorage("laserBorderWidth") var laserBorderWidth: Double = 3
-    @AppStorage("laserAnimationEnabled") var laserAnimationEnabled: Bool = true
+    @AppStorage("laserType") var laserType: LaserType = Default.laserType
+    @AppStorage("laserSize") var laserSize: Double = Default.laserSize
+    @AppStorage("laserOpacity") var laserOpacity: Double = Default.laserOpacity
+    @AppStorage("laserBorderWidth") var laserBorderWidth: Double = Default.laserBorderWidth
+    @AppStorage("laserAnimationEnabled") var laserAnimationEnabled: Bool = Default.laserAnimationEnabled
 
-    @AppStorage("laserHDREnabled") var laserHDREnabled: Bool = true
-    @AppStorage("laserTrailEnabled") var laserTrailEnabled: Bool = true
-    @AppStorage("laserTrailDuration") var laserTrailDuration: Double = 0.35
+    @AppStorage("laserHDREnabled") var laserHDREnabled: Bool = Default.laserHDREnabled
+    @AppStorage("laserTrailEnabled") var laserTrailEnabled: Bool = Default.laserTrailEnabled
+    @AppStorage("laserTrailDuration") var laserTrailDuration: Double = Default.laserTrailDuration
 
-    @AppStorage("spotlightSize") var spotlightSize: Double = 260
-    @AppStorage("spotlightDim") var spotlightDim: Double = 0.6
-    @AppStorage("clickRippleEnabled") var clickRippleEnabled: Bool = true
+    @AppStorage("spotlightSize") var spotlightSize: Double = Default.spotlightSize
+    @AppStorage("spotlightDim") var spotlightDim: Double = Default.spotlightDim
+    @AppStorage("clickRippleEnabled") var clickRippleEnabled: Bool = Default.clickRippleEnabled
 
     // Color stored as hex string
-    @AppStorage("laserColorHex") var laserColorHex: String = "#FF3B30"
+    @AppStorage("laserColorHex") var laserColorHex: String = Default.laserColorHex
 
     var laserColor: Color {
-        get { Color(hex: laserColorHex) ?? .red }
-        set { laserColorHex = newValue.toHex() ?? "#FF3B30" }
+        get { Color(hex: laserColorHex) ?? .green }
+        set { laserColorHex = newValue.toHex() ?? Default.laserColorHex }
     }
 
     private var _laserNSColor: NSColor?
@@ -56,14 +82,14 @@ final class SettingsStore: ObservableObject {
 
     // MARK: - Arrow Settings
 
-    @AppStorage("arrowColorHex") var arrowColorHex: String = "#007AFF"
-    @AppStorage("arrowLineWidth") var arrowLineWidth: Double = 3
-    @AppStorage("arrowHeadSize") var arrowHeadSize: Double = 16
-    @AppStorage("arrowOutlineEnabled") var arrowOutlineEnabled: Bool = true
+    @AppStorage("arrowColorHex") var arrowColorHex: String = Default.arrowColorHex
+    @AppStorage("arrowLineWidth") var arrowLineWidth: Double = Default.arrowLineWidth
+    @AppStorage("arrowHeadSize") var arrowHeadSize: Double = Default.arrowHeadSize
+    @AppStorage("arrowOutlineEnabled") var arrowOutlineEnabled: Bool = Default.arrowOutlineEnabled
 
     var arrowColor: Color {
-        get { Color(hex: arrowColorHex) ?? .blue }
-        set { arrowColorHex = newValue.toHex() ?? "#007AFF" }
+        get { Color(hex: arrowColorHex) ?? .pink }
+        set { arrowColorHex = newValue.toHex() ?? Default.arrowColorHex }
     }
 
     private var _arrowNSColor: NSColor?
@@ -78,15 +104,15 @@ final class SettingsStore: ObservableObject {
 
     // MARK: - Freehand Draw Settings
 
-    @AppStorage("freehandColorHex") var freehandColorHex: String = "#007AFF"
-    @AppStorage("freehandLineWidth") var freehandLineWidth: Double = 3
-    @AppStorage("freehandOpacity") var freehandOpacity: Double = 1.0
-    @AppStorage("freehandFadeDuration") var freehandFadeDuration: Double = 1.0
-    @AppStorage("freehandGlowEnabled") var freehandGlowEnabled: Bool = true
+    @AppStorage("freehandColorHex") var freehandColorHex: String = Default.freehandColorHex
+    @AppStorage("freehandLineWidth") var freehandLineWidth: Double = Default.freehandLineWidth
+    @AppStorage("freehandOpacity") var freehandOpacity: Double = Default.freehandOpacity
+    @AppStorage("freehandFadeDuration") var freehandFadeDuration: Double = Default.freehandFadeDuration
+    @AppStorage("freehandGlowEnabled") var freehandGlowEnabled: Bool = Default.freehandGlowEnabled
 
     var freehandColor: Color {
-        get { Color(hex: freehandColorHex) ?? .blue }
-        set { freehandColorHex = newValue.toHex() ?? "#007AFF" }
+        get { Color(hex: freehandColorHex) ?? .pink }
+        set { freehandColorHex = newValue.toHex() ?? Default.freehandColorHex }
     }
 
     private var _freehandNSColor: NSColor?
@@ -100,6 +126,39 @@ final class SettingsStore: ObservableObject {
     }
 
     private init() {}
+
+    /// Back to a fresh install: every option, the shortcuts, and the welcome window.
+    func resetAll() {
+        // Assigned explicitly: @AppStorage keeps its old value when a key is just removed.
+        laserType = Default.laserType
+        laserSize = Default.laserSize
+        laserOpacity = Default.laserOpacity
+        laserBorderWidth = Default.laserBorderWidth
+        laserAnimationEnabled = Default.laserAnimationEnabled
+        laserHDREnabled = Default.laserHDREnabled
+        laserTrailEnabled = Default.laserTrailEnabled
+        laserTrailDuration = Default.laserTrailDuration
+        spotlightSize = Default.spotlightSize
+        spotlightDim = Default.spotlightDim
+        clickRippleEnabled = Default.clickRippleEnabled
+        laserColorHex = Default.laserColorHex
+        arrowColorHex = Default.arrowColorHex
+        arrowLineWidth = Default.arrowLineWidth
+        arrowHeadSize = Default.arrowHeadSize
+        arrowOutlineEnabled = Default.arrowOutlineEnabled
+        freehandColorHex = Default.freehandColorHex
+        freehandLineWidth = Default.freehandLineWidth
+        freehandOpacity = Default.freehandOpacity
+        freehandFadeDuration = Default.freehandFadeDuration
+        freehandGlowEnabled = Default.freehandGlowEnabled
+
+        KeyboardShortcuts.reset(.toggleLaser, .drawArrow, .drawFreehand)
+        // Then forget them, so future versions can still change the defaults.
+        let defaults = UserDefaults.standard
+        let stored = Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0) } ?? [:]
+        // KeyboardShortcuts manages its own keys, reset above.
+        for key in stored.keys where !key.hasPrefix("KeyboardShortcuts_") { defaults.removeObject(forKey: key) }
+    }
 }
 
 // MARK: - Laser Type

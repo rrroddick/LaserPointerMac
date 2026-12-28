@@ -7,13 +7,21 @@ import QuartzCore
 /// of the screen the cursor is on, so updates are in phase with that screen at its own
 /// refresh rate (60 Hz external, 120 Hz ProMotion…).
 final class MouseTracker: NSObject {
-    /// Called on the main thread every frame, even when the cursor is still
-    /// (the comet trail has to decay).
+    /// Called on the main thread every frame, until the cursor has been still for
+    /// `restDelay` (longer than the longest comet trail).
     var onFrame: ((_ position: CGPoint, _ time: TimeInterval) -> Void)?
 
     /// Called on the main thread when a mouse button was pressed since the last frame.
     var onClick: ((_ position: CGPoint) -> Void)?
 
+    /// While true, frames keep coming even with a still cursor.
+    var needsFrames: (() -> Bool)?
+
+    private static let restDelay: TimeInterval = 1.2
+    private static let clickInterval: TimeInterval = 1.0 / 70   // reading the counters isn't free
+    private var lastPosition: CGPoint = .zero
+    private var lastActivity: TimeInterval = 0
+    private var lastClickCheck: TimeInterval = 0
     private var clickCount: UInt32 = 0
     private var link: CADisplayLink?
     private var linkFrame: CGRect = .null
@@ -22,6 +30,7 @@ final class MouseTracker: NSObject {
     func startTracking() {
         guard link == nil else { return }
         clickCount = Self.currentClickCount
+        lastActivity = CACurrentMediaTime()
         attach(to: NSEvent.mouseLocation)
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
@@ -47,18 +56,46 @@ final class MouseTracker: NSObject {
         layout = .current
     }
 
-    @objc private func tick(_ sender: CADisplayLink) {
+    @objc private func tick(_ sender: CADisplayLink) { update() }
+
+    private func update() {
         let position = NSEvent.mouseLocation
+        let time = CACurrentMediaTime()
         if !NSMouseInRect(position, linkFrame, false),
            NSScreen.screens.contains(where: { NSMouseInRect(position, $0.frame, false) }) {
             attach(to: position)
         }
-        onFrame?(position, CACurrentMediaTime())
-        let clicks = Self.currentClickCount
-        if clicks != clickCount {
-            clickCount = clicks
-            onClick?(position)
+        if position != lastPosition {
+            lastPosition = position
+            lastActivity = time
         }
+        onFrame?(position, time)
+
+        if time - lastClickCheck >= Self.clickInterval {
+            lastClickCheck = time
+            let clicks = Self.currentClickCount
+            if clicks != clickCount {
+                clickCount = clicks
+                lastActivity = time
+                onClick?(position)
+            }
+        }
+        if time - lastActivity > Self.restDelay, needsFrames?() != true { link?.isPaused = true }
+    }
+
+    /// Restarts frames after a rest.
+    func wake() {
+        guard let link, link.isPaused else { return }
+        lastActivity = CACurrentMediaTime()
+        link.isPaused = false
+        update()
+    }
+
+    /// Cheap check for callers that poll anyway: wakes up on movement or click.
+    func wakeIfNeeded() {
+        guard link?.isPaused == true,
+              NSEvent.mouseLocation != lastPosition || Self.currentClickCount != clickCount else { return }
+        wake()
     }
 
     /// System-wide counter: unlike sampling the button state it can't miss a quick tap,

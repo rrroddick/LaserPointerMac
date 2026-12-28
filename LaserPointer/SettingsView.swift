@@ -134,6 +134,9 @@ struct ArrowSettingsTab: View {
                         .onChange(of: selectedColor) { _, newValue in
                             settings.arrowColor = newValue
                         }
+                        .onChange(of: settings.arrowColorHex) { _, newHex in
+                            if selectedColor.toHex() != newHex { selectedColor = settings.arrowColor }
+                        }
                 }
 
                 LabeledSlider(label: "Line Width", value: $settings.arrowLineWidth, range: 1...20, format: "%.1f pt")
@@ -175,6 +178,9 @@ struct FreehandSettingsTab: View {
                         .onChange(of: selectedColor) { _, newValue in
                             settings.freehandColor = newValue
                         }
+                        .onChange(of: settings.freehandColorHex) { _, newHex in
+                            if selectedColor.toHex() != newHex { selectedColor = settings.freehandColor }
+                        }
                 }
 
                 LabeledSlider(label: "Line Width", value: $settings.freehandLineWidth, range: 1...20, format: "%.1f pt")
@@ -202,6 +208,8 @@ struct FreehandSettingsTab: View {
 // MARK: - Shortcuts Settings Tab
 
 struct ShortcutsSettingsTab: View {
+    @State private var isConfirmingReset = false
+
     var body: some View {
         Form {
             Section("Global Shortcuts") {
@@ -228,6 +236,15 @@ struct ShortcutsSettingsTab: View {
                 Text("The \"Toggle Laser\" shortcut turns the laser overlay on/off.\n\nThe \"Draw Arrow\" shortcut draws a temporary arrow while held down. It only works when the laser is active.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Button("Reset All Settings…", role: .destructive) { isConfirmingReset = true }
+                    .confirmationDialog("Reset all settings?", isPresented: $isConfirmingReset) {
+                        Button("Reset", role: .destructive) { SettingsStore.shared.resetAll() }
+                    } message: {
+                        Text("Laser, arrow, freehand and shortcuts go back to their defaults. The welcome window will appear at the next launch.")
+                    }
             }
         }
         .formStyle(.grouped)

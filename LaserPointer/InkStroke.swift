@@ -217,8 +217,11 @@ enum Ribbon {
                 path.addLine(to: CGPoint(x: c.x - n.dx * r, y: c.y - n.dy * r))
                 path.addLine(to: CGPoint(x: c.x + n.dx * r, y: c.y + n.dy * r))
                 path.closeSubpath()
-                // Round joint, only where the bend is large enough to leave a gap.
-                if let d = prev.dir, d.dx * dir.dx + d.dy * dir.dy < 0.998 { disc(prev.point, prev.radius) }
+                // Round joint, only where the notch left by the bend (angle × radius) would show.
+                if let d = prev.dir,
+                   2 * (1 - (d.dx * dir.dx + d.dy * dir.dy)) * prev.radius * prev.radius > 0.04 {
+                    disc(prev.point, prev.radius)
+                }
             }
             previous = (c, r, dir)
         }
