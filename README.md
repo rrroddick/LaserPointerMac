@@ -11,9 +11,10 @@
 ## Screenshots
 
 <p align="center">
-  <img src="Screenshot/1.png" alt="Laser Dot" width="32%" />
-  <img src="Screenshot/2.png" alt="Ring / Spotlight" width="32%" />
-  <img src="Screenshot/3.png" alt="Freehand Drawing" width="32%" />
+  <img src="Screenshot/1.png" alt="Neon laser with comet trail" width="49%" />
+  <img src="Screenshot/2.png" alt="Arrow and freehand drawing" width="49%" />
+  <img src="Screenshot/3.png" alt="Spotlight" width="49%" />
+  <img src="Screenshot/4.png" alt="Welcome window" width="49%" />
 </p>
 
 ---
@@ -42,7 +43,7 @@ L'app crea un "puntatore laser" virtuale attorno al cursore del mouse, permetten
 
 ### 📥 Download (Pronto all'Uso)
 
-Puoi scaricare l'app già compilata e pronta all'uso dalla pagina **[Releases](https://github.com/rrroddick/LaserPointerMac/releases)** di questo repository. Estrai lo zip e trascina `LaserPointer.app` nella cartella **Applicazioni**, poi avviala! L'app è distribuita **non firmata**: al primo avvio fai click-destro → *Apri* (oppure rimuovi la quarantena con `xattr -dr com.apple.quarantine /Applications/LaserPointer.app`).
+Puoi scaricare l'app già compilata e pronta all'uso dalla pagina **[Releases](https://github.com/rrroddick/LaserPointerMac/releases)** di questo repository. Estrai lo zip e trascina `LaserPointer.app` nella cartella **Applicazioni**, poi avviala! L'app è distribuita **non firmata**: al primo avvio macOS la blocca: vai in *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque* (oppure rimuovi la quarantena con `xattr -dr com.apple.quarantine /Applications/LaserPointer.app`).
 
 ### 🛠 Dettagli Tecnici / Architettura
 
@@ -89,7 +90,7 @@ It creates a virtual "laser pointer" effect around your mouse cursor, allowing y
 
 ### 📥 Download (Ready-to-Use)
 
-You can download the pre-compiled, ready-to-use application from the **[Releases](https://github.com/rrroddick/LaserPointerMac/releases)** page of this repository. Just extract the zip and drag `LaserPointer.app` to your **Applications** folder, then run it! The app ships **unsigned**, so on first launch right-click → *Open* (or clear quarantine with `xattr -dr com.apple.quarantine /Applications/LaserPointer.app`).
+You can download the pre-compiled, ready-to-use application from the **[Releases](https://github.com/rrroddick/LaserPointerMac/releases)** page of this repository. Just extract the zip and drag `LaserPointer.app` to your **Applications** folder, then run it! The app ships **unsigned**, so macOS blocks it on first launch: go to *System Settings → Privacy & Security* and choose *Open Anyway* (or clear quarantine with `xattr -dr com.apple.quarantine /Applications/LaserPointer.app`).
 
 ### 🛠 Technical Architecture under the hood
 

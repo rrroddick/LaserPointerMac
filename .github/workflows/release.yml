@@ -11,7 +11,7 @@ permissions:
 jobs:
   build-and-release:
     name: Build & Release (unsigned)
-    runs-on: macos-14
+    runs-on: macos-26
 
     steps:
       - name: Checkout
@@ -65,4 +65,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             "${{ steps.package.outputs.zip_name }}" \
             --title "LaserPointerMac ${{ steps.version.outputs.version }}" \
-            --generate-notes
+            --notes-file RELEASE_NOTES.md
